@@ -736,10 +736,10 @@ class Command(BaseCommand):
 
         sheet_identifier = (
             options.get("sheet")
-            or os.getenv("GOOGLE_SHEET_KEY")
             or os.getenv("GOOGLE_SHEET_URL")
-            or getattr(settings, "GOOGLE_SHEET_KEY", "")
             or getattr(settings, "GOOGLE_SHEET_URL", "")
+            or os.getenv("GOOGLE_SHEET_KEY")
+            or getattr(settings, "GOOGLE_SHEET_KEY", "")
         )
         if not sheet_identifier:
             self.stderr.write(self.style.ERROR("No Google Sheet URL or ID configured."))

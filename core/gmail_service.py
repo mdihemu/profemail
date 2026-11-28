@@ -123,7 +123,6 @@ def list_existing_draft_keys(
                 userId=user_id,
                 id=draft_id,
                 format="metadata",
-                metadataHeaders=["To", "Subject"],
             ).execute()
             headers = (
                 detail.get("message", {})

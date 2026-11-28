@@ -43,19 +43,17 @@ Target institutions must be recognized US research universities within the QS To
 
 ## 2. Research Alignment Criteria
 
-Target faculty members must actively conduct research in domains aligned with Forhad Uddin Ahmed's profile (`PROFILE_INSTRUCTIONS.md`):
+Target faculty members must actively conduct research in domains aligned with Md. Imran Hossain Emu's profile (`PROFILE_INSTRUCTIONS.md`):
 - **Priority 1 (High)**:
-  - Machine Learning & Deep Learning (foundations, architectures, optimization)
-  - Explainable AI (XAI) & Interpretable Machine Learning
-  - Predictive Modeling & Time Series Forecasting
-  - AI-driven Software Engineering (code intelligence, program synthesis, automated debugging)
+  - Natural Language Processing (NLP), Transformers & Low-Resource Language Technologies
+  - Computer Vision & Real-Time Video Understanding (action recognition, video surveillance, VideoMamba / state-space models)
+  - Machine Learning & Deep Learning (foundations, sequence modeling, architectures)
 - **Priority 2 (Medium)**:
-  - Natural Language Processing (NLP) & Large Language Models (LLMs)
-  - Computer Vision & Multimodal Learning
-  - Intelligent Systems, Robotics & Autonomous Agents
-  - Data Mining & Knowledge Graphs
+  - Internet of Things (IoT), Ubiquitous Computing & Smart Sensing
+  - Multimodal Learning & Vision-Language Models
+  - Large Language Models (LLMs), Multilingual NLP & Cross-Lingual Transfer
 - **Priority 3 (Low)**:
-  - Systems for ML, Distributed Systems, Cloud Computing, AI Security & Privacy
+  - AI/ML Systems, Distributed Systems, Software Engineering & Applied Data Systems
 
 ---
 
