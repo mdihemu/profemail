@@ -297,11 +297,11 @@ class DraftNextContextTests(TestCase):
         )
         self.assertEqual(
             Command._extract_required_subject('Required subject format: "CAE PhD Application – Your Name"', ""),
-            "CAE PhD Application – Forhad Uddin Ahmed",
+            "CAE PhD Application – Md. Imran Hossain Emu",
         )
         self.assertEqual(
             Command._extract_required_subject("", 'Email with the subject line "Fall 2027 PhD Application – [Your Name]"'),
-            "Fall 2027 PhD Application – Forhad Uddin Ahmed",
+            "Fall 2027 PhD Application – Md. Imran Hossain Emu",
         )
         self.assertEqual(
             Command._format_salutation("Asst. Prof. Omar AL-Buraiki"),
@@ -322,6 +322,38 @@ class DraftNextContextTests(TestCase):
         self.assertNotIn("Do you expect to have", stripped)
         self.assertIn("discuss my fit for this Fall 2027 opening", stripped)
 
+    def test_resume_profile_and_deterministic_draft_generation(self):
+        from core.email_utils import extract_subject_and_body, get_candidate_name
+        from core.management.commands.draft_next import Command
+
+        self.assertEqual(get_candidate_name(), "Md. Imran Hossain Emu")
+        subj_fallback, _ = extract_subject_and_body("Dear Dr. X,\n\nBody.", "", "Germany")
+        self.assertEqual(
+            subj_fallback,
+            "Exploring PhD Research Opportunities – Md. Imran Hossain Emu",
+        )
+
+        cmd = Command()
+        _, cv_draft, cv_fit, cv_topic, cv_subj = cmd._generate_deterministic_content(
+            "Dr. Jane Doe",
+            {"University": "MIT", "Department/Lab": "CSAIL", "Research Area": "Computer Vision"},
+            'Recent Publications:\n- Title: "Efficient Video Transformers" | Year: 2026',
+        )
+        self.assertEqual(cv_fit, 9)
+        self.assertIn("Video Understanding", cv_topic)
+        self.assertIn("Md. Imran Hossain Emu", cv_subj)
+        self.assertIn("VideoMamba", cv_draft)
+        self.assertIn("Lecturer and Researcher", cv_draft)
+
+        _, nlp_draft, nlp_fit, nlp_topic, _ = cmd._generate_deterministic_content(
+            "Dr. John Roe",
+            {"University": "ETH Zurich", "Department/Lab": "NLP Lab", "Research Area": "Natural Language Processing"},
+            'Recent Publications:\n- Title: "Multilingual LLMs" | Year: 2026',
+        )
+        self.assertEqual(nlp_fit, 9)
+        self.assertIn("NLP", nlp_topic)
+        self.assertIn("ICDSAIA 2025", nlp_draft)
+
 
 class GmailDraftIntegrationTests(TestCase):
     def test_build_outreach_email_includes_html_signature_and_attachment(self):
@@ -330,7 +362,7 @@ class GmailDraftIntegrationTests(TestCase):
         from core.email_utils import build_outreach_email, extract_subject_and_body
 
         subject, body = extract_subject_and_body(
-            "Subject: Exploring PhD Research – Test\n\nDear Dr. Smith,\n\nI would love to join your lab.\n\nSincerely,\nForhad Uddin Ahmed",
+            "Subject: Exploring PhD Research – Test\n\nDear Dr. Smith,\n\nI would love to join your lab.\n\nSincerely,\nMd. Imran Hossain Emu",
             "",
             "USA",
         )
@@ -345,14 +377,14 @@ class GmailDraftIntegrationTests(TestCase):
                 subject=subject,
                 draft=body,
                 to_email="smith@stanford.edu",
-                from_email="Forhad <forhad.uddin892@gmail.com>",
-                signature_text="Sincerely,\nForhad Uddin Ahmed\nAI Researcher",
-                signature_html="<div class='gmail_signature'>Sincerely,<br/><b>Forhad Uddin Ahmed</b></div>",
+                from_email="Md. Imran Hossain Emu <mdihemu@gmail.com>",
+                signature_text="Sincerely,\nMd. Imran Hossain Emu\nLecturer & Researcher",
+                signature_html="<div class='gmail_signature'>Sincerely,<br/><b>Md. Imran Hossain Emu</b></div>",
                 attachments=[pdf_path],
             )
             self.assertEqual(msg.to, ["smith@stanford.edu"])
             self.assertEqual(msg.subject, "Exploring PhD Research – Test")
-            self.assertIn("AI Researcher", msg.body)
+            self.assertIn("Lecturer & Researcher", msg.body)
             self.assertEqual(len(msg.alternatives), 1)
             html_content, mime_type = msg.alternatives[0]
             self.assertEqual(mime_type, "text/html")
@@ -384,10 +416,10 @@ class GmailDraftIntegrationTests(TestCase):
         from core.gmail_service import create_gmail_draft, list_existing_draft_keys
 
         msg = build_outreach_email(
-            subject="Exploring PhD Research – Forhad",
+            subject="Exploring PhD Research – Md. Imran Hossain Emu",
             draft="Dear Prof. Lee,\n\nTesting Gmail draft encoding.",
             to_email="lee@mit.edu",
-            from_email="forhad.uddin892@gmail.com",
+            from_email="mdihemu@gmail.com",
         )
 
         mock_service = MagicMock()
@@ -399,7 +431,10 @@ class GmailDraftIntegrationTests(TestCase):
         raw_b64 = call_kwargs["body"]["message"]["raw"]
         decoded = message_from_bytes(base64.urlsafe_b64decode(raw_b64.encode("ascii")))
         self.assertEqual(decoded["To"], "lee@mit.edu")
-        self.assertEqual(str(make_header(decode_header(decoded["Subject"]))), "Exploring PhD Research – Forhad")
+        self.assertEqual(
+            str(make_header(decode_header(decoded["Subject"]))),
+            "Exploring PhD Research – Md. Imran Hossain Emu",
+        )
 
         mock_service.users.return_value.drafts.return_value.list.return_value.execute.return_value = {
             "drafts": [{"id": "d1"}]
@@ -409,13 +444,13 @@ class GmailDraftIntegrationTests(TestCase):
                 "payload": {
                     "headers": [
                         {"name": "To", "value": "Prof. Lee <lee@mit.edu>"},
-                        {"name": "Subject", "value": "Exploring PhD Research – Forhad"},
+                        {"name": "Subject", "value": "Exploring PhD Research – Md. Imran Hossain Emu"},
                     ]
                 }
             }
         }
         keys = list_existing_draft_keys(mock_service)
-        self.assertIn(("lee@mit.edu", "exploring phd research – forhad"), keys)
+        self.assertIn(("lee@mit.edu", "exploring phd research – md. imran hossain emu"), keys)
 
     def test_create_gmail_drafts_command_creates_and_skips_duplicates(self):
         from io import StringIO
@@ -440,7 +475,7 @@ class GmailDraftIntegrationTests(TestCase):
                 "USA",
                 "alice@stanford.edu",
                 "Needs Review",
-                "Exploring PhD Research – Forhad",
+                "Exploring PhD Research – Md. Imran Hossain Emu",
                 "Dear Dr. Alice Smith,\n\nI am excited about your work.",
             ],
             [
@@ -459,11 +494,11 @@ class GmailDraftIntegrationTests(TestCase):
         with (
             patch("os.path.exists", return_value=True),
             patch("core.management.commands.create_gmail_drafts.get_gmail_service", return_value=mock_service),
-            patch("core.management.commands.create_gmail_drafts.get_authenticated_email", return_value="forhad.uddin892@gmail.com"),
+            patch("core.management.commands.create_gmail_drafts.get_authenticated_email", return_value="mdihemu@gmail.com"),
             patch("core.management.commands.create_gmail_drafts.open_outreach_worksheet", return_value=mock_ws),
             patch(
                 "core.management.commands.create_gmail_drafts.list_existing_draft_keys",
-                return_value={("alice@stanford.edu", "exploring phd research – forhad")},
+                return_value={("alice@stanford.edu", "exploring phd research – md. imran hossain emu")},
             ),
             patch("core.management.commands.create_gmail_drafts.create_gmail_draft", return_value={"id": "r_bob"}) as mock_create,
         ):

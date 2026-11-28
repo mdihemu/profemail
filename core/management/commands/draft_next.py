@@ -11,13 +11,16 @@ import gspread
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
+from core.email_utils import get_candidate_name
+
 logger = logging.getLogger(__name__)
 
-# Fallback candidate profile as defined in the specification
+# Fallback candidate profile derived from resume
 DEFAULT_PROFILE = (
-    "I am an AI/ML Researcher and Software Engineer with research expertise in "
-    "Machine Learning, Explainable AI (XAI), and AI-driven Software Engineering. "
-    "I am applying for Spring 2027 PhD positions."
+    "I am Md. Imran Hossain Emu, a Lecturer and Researcher in the Department of Computer Science and Engineering "
+    "at BAIUST, holding an M.Sc. in CSE from Bangladesh University of Professionals (thesis on Real-Time Violence Detection "
+    "in CCTV Surveillance Using VideoMamba) with research interests in Natural Language Processing, Computer Vision, "
+    "Machine Learning, and Internet of Things. I am applying for Spring/Fall 2027 funded PhD positions."
 )
 
 
@@ -78,6 +81,12 @@ class Command(BaseCommand):
             type=str,
             default=None,
             help="Target intake semester (e.g. 'Spring/Fall 2027', 'Spring 2027', 'Fall 2026').",
+        )
+        parser.add_argument(
+            "--degree",
+            type=str,
+            default="PhD",
+            help="Target degree for outreach emails (default: PhD).",
         )
         parser.add_argument(
             "--ignore-preceding-locks",
@@ -400,11 +409,7 @@ class Command(BaseCommand):
                 scraped_data = self._scrape_scholar(scholar_url, professor_name=c_name)
                 self.stdout.write(f"Scraped summary length: {len(scraped_data)} chars.")
 
-                rec_country = str(c_record.get(country_col or "Country", "")).strip().lower()
-                is_usa = rec_country in ["usa", "us", "united states"] or bool(
-                    country_filter and country_filter.lower() in ["usa", "us", "united states"]
-                )
-                target_degree = "PhD" if is_usa else "Master's"
+                target_degree = options.get("degree") or "PhD"
                 opt_intake = options.get("intake")
 
                 post_text = str(c_record.get(post_text_col, "")).strip() if post_text_col else ""
@@ -454,12 +459,13 @@ class Command(BaseCommand):
                             first_area = re.split(r"[,;/|]", raw_area)[0].strip()
                             research_topic = first_area if len(first_area.split()) <= 6 else " ".join(first_area.split()[:5])
                         else:
-                            research_topic = "Reliable AI-Driven Software Engineering"
+                            research_topic = "Computer Vision and Machine Learning"
 
+                    candidate_name = get_candidate_name()
                     if candidate_is_recruitment:
-                        email_subject = f"Prospective {target_degree} Applicant ({target_intake}) – {research_topic} – Forhad Uddin Ahmed"
+                        email_subject = f"Prospective {target_degree} Applicant ({target_intake}) – {research_topic} – {candidate_name}"
                     else:
-                        email_subject = f"Exploring {target_degree} Research on {research_topic} – Forhad Uddin Ahmed"
+                        email_subject = f"Exploring {target_degree} Research on {research_topic} – {candidate_name}"
 
                 draft_body = email_draft
                 if draft_body.strip().lower().startswith("subject:"):
@@ -777,7 +783,7 @@ class Command(BaseCommand):
             )
             if m:
                 subj = m.group(1).strip()
-                subj = re.sub(r"\[\s*Your\s+Name\s*\]|\bYour\s+Name\b", "Forhad Uddin Ahmed", subj, flags=re.IGNORECASE)
+                subj = re.sub(r"\[\s*Your\s+Name\s*\]|\bYour\s+Name\b", get_candidate_name(), subj, flags=re.IGNORECASE)
                 return subj
         return ""
 
@@ -863,11 +869,11 @@ class Command(BaseCommand):
                     f"Shorten this graduate outreach email draft so that its total word count is around 95-105 words (strictly under {max_words} words).\n"
                     f"CRITICAL REQUIREMENTS:\n"
                     f"- Retain formal salutation using the professor's full name.\n"
-                    f"- Retain applicant positioning as 'AI/ML Researcher and Software Engineer' (DO NOT change identity).\n"
+                    f"- Retain applicant positioning as 'Lecturer and Researcher in CSE' (DO NOT change identity).\n"
                     f"- Retain cited recent publications and genuine technical bridge.\n"
                     f"{closing_rule}"
-                    f"- Retain explicit mention that both resume and academic transcript are attached.\n"
-                    f"- Do NOT include any closing sign-off or name (e.g., do NOT include 'Sincerely,' or 'Forhad Uddin Ahmed') as the signature is automatically appended separately.\n"
+                    f"- Retain explicit mention that resume/CV is attached.\n"
+                    f"- Do NOT include any closing sign-off or name (e.g., do NOT include 'Sincerely,' or '{get_candidate_name()}') as the signature is automatically appended separately.\n"
                     f"- Omit pleasantry fillers ('I hope this email finds you well', 'Thank you very much for your time and consideration').\n"
                     f"Do NOT output markdown formatting tags, explanation, or commentary. Output ONLY the shortened email text.\n\n"
                     f"{draft}"
@@ -922,7 +928,7 @@ class Command(BaseCommand):
             or getattr(settings, "GEMINI_API_KEY", "")
             or os.getenv("OPENAI_API_KEY")
         )
-        model_name = os.getenv("GEMINI_MODEL") or getattr(settings, "GEMINI_MODEL", "gemini-1.5-flash")
+        model_name = os.getenv("GEMINI_MODEL") or getattr(settings, "GEMINI_MODEL", "gemini-3.8-flash")
 
         profile_instructions_path = os.path.join(getattr(settings, "BASE_DIR", os.getcwd()), "PROFILE_INSTRUCTIONS.md")
         profile_instructions_text = ""
@@ -932,6 +938,7 @@ class Command(BaseCommand):
 
         # Clean salutation formatting helper
         clean_salutation = self._format_salutation(professor_name)
+        candidate_name = get_candidate_name()
 
         if is_recruitment_call:
             recruitment_call_block = f"""
@@ -943,15 +950,15 @@ The target professor has EXPLICITLY posted an active call/announcement seeking p
 SPECIAL RULES FOR ACTIVE RECRUITMENT RESPONSES:
 1. FOLLOW POST TEXT & NOTES DETAILS STRICTLY: Respect the exact target intake ({target_intake}), specific sub-areas/tracks (e.g. "Area 3"), required background skills, and any special application instructions stated in Verbatim Post or Notes. Do NOT override the post's intake (e.g., if it says Fall 2027 or Summer/Fall 2027, write that exact intake).
 2. ACKNOWLEDGE THE RECRUITMENT ANNOUNCEMENT (OVERRIDES PROFILE_INSTRUCTIONS.md SECTIONS 8.5 & 13): Because the professor ALREADY posted this open position, NEVER ask whether they have openings, funding availability, or expect to have opportunities (e.g., NEVER write "Do you expect to have...", "Do you have openings...", or "Are you accepting..."). Apply directly to the posted role!
-3. DIRECT CANDIDACY & INTRO: Open by positioning Forhad as an "AI/ML Researcher and Software Engineer" and directly state his strong interest in their active {target_degree} recruitment opening for {target_intake}. (Never describe him as a current Lecturer).
-4. TARGETED ALIGNMENT & RECENT PAPER: Connect Forhad's actual background (Machine Learning, Explainable AI, Time Series Forecasting, AI-driven Software Engineering, predictive modeling) to the specific requirements, tools, or research problems emphasized in their Post Text / Notes, and cite 1–2 verified 2025/2026 publications from SCRAPED SCHOLAR DATA or Notes when available.
-5. RESPECTFUL OPPORTUNITY REQUEST: Close with a confident, respectful statement requesting an opportunity to discuss fit for {target_intake}. Explicitly mention attachments (if the post asks for a research statement or cover letter alongside CV/transcript, mention them; otherwise state that resume and academic transcript are attached).
+3. DIRECT CANDIDACY & INTRO: Open by positioning {candidate_name} as a "Lecturer and Researcher in CSE" holding an M.Sc. in CSE and directly state strong interest in their active {target_degree} recruitment opening for {target_intake}.
+4. TARGETED ALIGNMENT & RECENT PAPER: Connect {candidate_name}'s actual background (Natural Language Processing / Transformers, Computer Vision / VideoMamba, Machine Learning, Internet of Things) to the specific requirements, tools, or research problems emphasized in their Post Text / Notes, and cite 1–2 verified 2025/2026 publications from SCRAPED SCHOLAR DATA or Notes when available.
+5. RESPECTFUL OPPORTUNITY REQUEST: Close with a confident, respectful statement requesting an opportunity to discuss fit for {target_intake}. Explicitly mention attached materials (if the post asks for a research statement or cover letter alongside CV/resume, mention them; otherwise state that resume is attached).
 6. SUBJECT LINE COMPLIANCE: If Notes or Post Text explicitly specifies a required subject line format or tag (e.g., `"CAE PhD Application – Your Name"`, `"Fall 2027 PhD Application – [Your Name]"`, or `"[Prospective PhD Student]"`), generate an [EMAIL_SUBJECT] that strictly obeys that exact format!
 """
             draft_guidance = (
-                f"- **Active Call Opening**: Begin directly by positioning Forhad as an 'AI/ML Researcher and Software Engineer' and referencing their recent recruitment announcement for {target_intake} (e.g., 'I read with great interest your recent announcement regarding {target_degree} openings in your lab for {target_intake} focusing on [Topic/Area]...'). (DO NOT include conversational pleasantries like 'I hope this email finds you well'. DO NOT state that he is currently a Lecturer).\n"
-                f"- **Targeted Alignment with Post**: Directly highlight Forhad's background in ML, Explainable AI, predictive modeling, or software systems that fulfills what the professor specifically asked for in their post in 1–2 crisp, technical sentences (referencing 1 recent 2025/2026 paper).\n"
-                f"- **Candidacy Statement & Attachment**: State his candidacy for the advertised position and request to discuss alignment for {target_intake}. Explicitly state that both his Resume and Academic Transcript are attached for review."
+                f"- **Active Call Opening**: Begin directly by positioning {candidate_name} as a 'Lecturer and Researcher in CSE' holding an M.Sc. in CSE and referencing their recent recruitment announcement for {target_intake} (e.g., 'I read with great interest your recent announcement regarding {target_degree} openings in your lab for {target_intake} focusing on [Topic/Area]...'). (DO NOT include conversational pleasantries like 'I hope this email finds you well').\n"
+                f"- **Targeted Alignment with Post**: Directly highlight {candidate_name}'s background in NLP/Transformers, Computer Vision/VideoMamba, Machine Learning, or IoT that fulfills what the professor specifically asked for in their post in 1–2 crisp, technical sentences (referencing 1 recent 2025/2026 paper).\n"
+                f"- **Candidacy Statement & Attachment**: State candidacy for the advertised position and request to discuss alignment for {target_intake}. Explicitly state that his Resume/CV is attached for review."
             )
         else:
             if target_degree == "PhD":
@@ -964,17 +971,17 @@ SPECIAL RULES FOR ACTIVE RECRUITMENT RESPONSES:
                 )
             recruitment_call_block = ""
             draft_guidance = (
-                f"- **Direct Opening**: Begin directly by positioning Forhad as an 'AI/ML Researcher and Software Engineer' with research experience in the relevant area (DO NOT include conversational pleasantries like 'I hope this email finds you well'). (DO NOT state that he is currently a Lecturer. Do NOT state 'I am applying for funded positions' in the opening).\n"
+                f"- **Direct Opening**: Begin directly by positioning {candidate_name} as a 'Lecturer and Researcher in CSE' holding an M.Sc. in CSE with research experience in the relevant area (DO NOT include conversational pleasantries like 'I hope this email finds you well', and do NOT state 'I am applying for funded positions' in the opening).\n"
                 f"- **Thoughtful Research Bridge**:\n"
                 f"  - Cite 1–2 verified RECENT papers (strictly prioritizing 2025 and 2026 papers from the scraped data).\n"
-                f"  - Naturally connect Forhad's actual research experience (Explainable AI, Machine Learning, predictive modeling, or software systems) to the professor's specific recent research focus in 1–2 concise sentences.\n"
+                f"  - Naturally connect {candidate_name}'s actual research experience (NLP / Transformers, Computer Vision / VideoMamba, Machine Learning, or IoT) to the professor's specific recent research focus in 1–2 concise sentences.\n"
                 f"- **Respectful Inquiry**:\n"
                 f"  - {degree_inquiry_rule}\n"
-                f"  - Explicitly state that both his **Resume and Academic Transcript** are attached for review (e.g. 'I have attached my resume and academic transcript for your review.'). Do NOT say only 'CV attached'."
+                f"  - Explicitly state that his **Resume/CV** is attached for review (e.g. 'I have attached my resume for your review.')."
             )
 
         prompt = f"""
-You are assisting Forhad Uddin Ahmed in drafting a highly personalized, polite, and persuasive {target_degree} outreach email to a prospective advisor to maximize the opportunity of securing a funded {target_degree} position or supervision.
+You are assisting {candidate_name} in drafting a highly personalized, polite, and persuasive {target_degree} outreach email to a prospective advisor to maximize the opportunity of securing a funded {target_degree} position or supervision.
 
 ### STRICT PROFILE CONTEXT & WRITING GUIDELINES:
 {profile_instructions_text or DEFAULT_PROFILE}
@@ -997,7 +1004,7 @@ You are assisting Forhad Uddin Ahmed in drafting a highly personalized, polite, 
    - Generate a concise "LLM Research Summary" (2-4 sentences analyzing the lab's current direction, methodologies, and focus based ONLY on verified recent publications).
 
 2. **Calibrated Fit Score (1-10)**:
-   Assess overlap with Forhad's background in ML, XAI, predictive modeling, AI-driven Software Engineering, and scalable software systems:
+   Assess overlap with {candidate_name}'s background in Natural Language Processing (Transformers), Computer Vision (VideoMamba / real-time video analysis), Machine Learning, and Internet of Things:
    - 9–10: Exceptional direct research overlap.
    - 7–8: Strong and meaningful research overlap.
    - 5–6: Moderate or adjacent overlap.
@@ -1006,15 +1013,15 @@ You are assisting Forhad Uddin Ahmed in drafting a highly personalized, polite, 
    *(Do NOT inflate score merely because both work in general AI, ML, or computer science).*
 
 3. **Generate Tailored Research Topic & Email Subject**:
-   - Identify the primary technical intersection between Forhad's background and the professor's recent focus.
-   - Summarize this intersection in a concise, title-cased 3 to 6 word phrase (e.g., "Reliable AI-Driven Software Engineering", "Bayesian Optimization and Agentic Learning").
-   - Generate an [EMAIL_SUBJECT]. If the post requested a specific tag/format, strictly obey it; otherwise format as: `Prospective {target_degree} Applicant ({target_intake}) – <Topic> – Forhad Uddin Ahmed`.
+   - Identify the primary technical intersection between {candidate_name}'s background and the professor's recent focus.
+   - Summarize this intersection in a concise, title-cased 3 to 6 word phrase (e.g., "Efficient Video Understanding and Vision", "Low-Resource NLP and Transformers").
+   - Generate an [EMAIL_SUBJECT]. If the post requested a specific tag/format, strictly obey it; otherwise format as: `Prospective {target_degree} Applicant ({target_intake}) – <Topic> – {candidate_name}`.
 
 4. **Generate Email Draft (STRICTLY AROUND 100 WORDS, MAXIMUM 110 WORDS)**:
    - **Salutation**: Use formal academic etiquette: `{clean_salutation}` (never duplicate titles like "Dear Professor Prof.").
    {draft_guidance}
    - **No Sign-off / Signature**:
-     - Do NOT include any closing sign-off or name (e.g., do NOT include "Sincerely,", "Best regards,", or "Forhad Uddin Ahmed") at the end of the draft.
+     - Do NOT include any closing sign-off or name (e.g., do NOT include "Sincerely,", "Best regards,", or "{candidate_name}") at the end of the draft.
      - End the email immediately after the availability inquiry/candidacy statement and attachment mention. The email dispatch system automatically attaches his formal email signature when sending.
    - **Strict Word Count Constraint**: The total email MUST be between 90 and 105 words (STRICT CEILING: 110 words). Zero filler, 100% technical signal.
 
@@ -1130,7 +1137,8 @@ You MUST respond in this exact format:
             # Clean up quotes, markdown, and accidental prefixes/suffixes
             research_topic = re.sub(r'^["\'`]+|["\'`]+$', '', research_topic).strip()
             research_topic = re.sub(r"^Exploring\s+(?:PhD|Master'?s)?\s*Research\s*on\s*", "", research_topic, flags=re.IGNORECASE).strip()
-            research_topic = re.sub(r"\s*[–—-]\s*Forhad.*$", "", research_topic, flags=re.IGNORECASE).strip()
+            candidate_pat = re.escape(get_candidate_name())
+            research_topic = re.sub(rf"\s*[–—-]\s*{candidate_pat}.*$", "", research_topic, flags=re.IGNORECASE).strip()
 
         subject_match = re.search(r"\[EMAIL_SUBJECT\](.*?)\[/EMAIL_SUBJECT\]", text, re.DOTALL | re.IGNORECASE)
         if subject_match:
@@ -1196,53 +1204,41 @@ You MUST respond in this exact format:
         combined_text = f"{selected_record.get('Research Area', '')} {selected_record.get('Department/Lab', '')} {featured_paper} {scraped_data}".lower()
 
         # Domain classification & deep reasoning
-        if any(k in combined_text for k in ["nlp", "language", "linguistic", "dialogue", "retrieval", "text", "translation", "prompt", "llm"]):
+        if any(k in combined_text for k in ["vision", "video", "image", "surveillance", "detection", "tracking", "mamba", "segmentation", "visual", "multimodal"]):
+            summary = (
+                f"Professor {professor_name}'s laboratory at {univ} advances computer vision, visual representation learning, "
+                f"and video understanding, as demonstrated in '{featured_paper}'."
+            )
+            fit_score = 9
+            research_topic = "Efficient Video Understanding and Computer Vision"
+            research_bridge = (
+                f"My M.Sc. thesis at BUP focuses on real-time violence detection in CCTV surveillance using VideoMamba, combining "
+                f"state-space sequence modeling with efficient computer vision. Given your lab's work on visual perception, "
+                f"I would welcome contributing to your video and vision projects."
+            )
+        elif any(k in combined_text for k in ["nlp", "language", "linguistic", "dialogue", "retrieval", "text", "translation", "prompt", "llm", "transformer"]):
             summary = (
                 f"Professor {professor_name}'s research at {univ} investigates core challenges in natural language processing, "
                 f"language model representations, and semantic understanding, with recent advancements demonstrated in '{featured_paper}'."
             )
-            fit_score = 8
-            research_topic = "Language Models and Robust NLP"
-            research_bridge = (
-                f"My research background centers on Machine Learning, Natural Language Processing, and Explainable AI (XAI). "
-                f"Given your lab's work on robust language representations and model evaluation, I believe my background in "
-                f"transparent architectures and scalable ML pipelines aligns well with your current research direction."
-            )
-        elif any(k in combined_text for k in ["software", "testing", "defect", "verification", "refactoring", "code", "debugging", "developer", "program analysis"]):
-            summary = (
-                f"Professor {professor_name}'s laboratory at {univ} advances software engineering methodologies, program analysis, "
-                f"and developer tooling, focusing on reliability and empirical rigor as demonstrated in '{featured_paper}'."
-            )
             fit_score = 9
-            research_topic = "Reliable AI-Driven Software Engineering"
+            research_topic = "Low-Resource NLP and Transformer Models"
             research_bridge = (
-                f"My research background spans AI-driven Software Engineering, Explainable AI, and software systems. "
-                f"Having worked on both machine learning architectures and scalable software engineering systems, I am particularly "
-                f"interested in how intelligent models and explainability can improve software quality, testing, and system reliability."
+                f"My research spans Natural Language Processing and Transformer architectures, including peer-reviewed Springer ICDSAIA 2025 "
+                f"work on Transformer-based punctuation restoration for Bangla. Given your lab's recent advances in language modeling, "
+                f"I am eager to contribute to your research on robust NLP."
             )
-        elif any(k in combined_text for k in ["explainab", "interpretab", "trustworthy", "fairness", "transparent", "causal", "robust"]):
+        elif any(k in combined_text for k in ["iot", "internet of things", "sensor", "embedded", "edge", "smart", "cyber-physical"]):
             summary = (
-                f"Professor {professor_name}'s group at {univ} develops foundational principles for interpretable, trustworthy, "
-                f"and robust machine learning systems, as reflected in '{featured_paper}'."
-            )
-            fit_score = 9
-            research_topic = "Explainable and Trustworthy AI Systems"
-            research_bridge = (
-                f"My research background directly centers on Explainable AI (XAI) and trustworthy machine learning, where I have "
-                f"published peer-reviewed work on feature attribution and model transparency. Given your focus on reliable and interpretable "
-                f"learning systems, I believe my background allows me to contribute meaningfully to your lab's projects."
-            )
-        elif any(k in combined_text for k in ["security", "privacy", "vulnerability", "malware", "adversarial", "cryptograph"]):
-            summary = (
-                f"Professor {professor_name}'s research at {univ} addresses critical challenges in system security, software vulnerabilities, "
-                f"and robust defense mechanisms, as highlighted in '{featured_paper}'."
+                f"Professor {professor_name}'s group at {univ} investigates Internet of Things architectures, intelligent edge systems, "
+                f"and connected sensing, as reflected in '{featured_paper}'."
             )
             fit_score = 8
-            research_topic = "Robust Machine Learning and System Security"
+            research_topic = "Intelligent IoT and Edge Learning Systems"
             research_bridge = (
-                f"My research background centers on Machine Learning, Explainable AI, and robust software systems. "
-                f"Given your focus on dependable computing and security analysis, I believe my experience in rigorous model "
-                f"evaluation and resilient system design aligns well with your research goals."
+                f"My research and engineering background spans Internet of Things, real-time ML inference, and operational software systems. "
+                f"Given your focus on intelligent connected systems, I believe my experience bridging efficient ML models and practical "
+                f"system deployment aligns well with your lab."
             )
         else:
             summary = (
@@ -1250,23 +1246,24 @@ You MUST respond in this exact format:
                 f"and computational systems, emphasizing robust methodologies as demonstrated in '{featured_paper}'."
             )
             fit_score = 8
-            research_topic = "Reliable Machine Learning and Software Systems"
+            research_topic = "Computer Vision and Machine Learning Systems"
             research_bridge = (
-                f"My research background centers on Machine Learning, Explainable AI (XAI), and predictive modeling for complex systems. "
-                f"Given your focus on principled machine learning and data-driven methods, I believe my experience in trustworthy "
-                f"models and scalable pipelines would allow me to contribute effectively to your lab."
+                f"My research centers on Machine Learning, Natural Language Processing, and Computer Vision, supported by my M.Sc. thesis "
+                f"using VideoMamba and peer-reviewed Springer ICDSAIA 2025 NLP research. I believe my experience in applied deep learning "
+                f"and teaching computer science would allow me to contribute effectively to your lab."
             )
 
+        candidate_name = get_candidate_name()
         if is_recruitment_call:
-            email_subject = f"Prospective {target_degree} Applicant ({target_intake}) – {research_topic} – Forhad Uddin Ahmed"
+            email_subject = f"Prospective {target_degree} Applicant ({target_intake}) – {research_topic} – {candidate_name}"
             email_draft = (
                 f"{salutation}\n\n"
-                f"I am Forhad Uddin Ahmed, an AI/ML Researcher and Software Engineer with research experience in machine learning and "
-                f"predictive modeling. I read with great interest your recent recruitment announcement regarding funded {target_degree} "
-                f"openings in your lab and your work at {univ}, particularly '{featured_paper}'.\n\n"
+                f"I am {candidate_name}, a Lecturer and Researcher in Computer Science and Engineering at BAIUST holding an M.Sc. in CSE. "
+                f"I read with great interest your recent announcement regarding funded {target_degree} openings in your lab at {univ}, "
+                f"particularly '{featured_paper}'.\n\n"
                 f"{research_bridge}\n\n"
-                f"I would welcome the opportunity to discuss how my research background aligns with your lab's active projects for {target_intake}. "
-                f"I have attached my resume and academic transcript for your review."
+                f"I would welcome the opportunity to discuss how my background aligns with your lab's active projects for {target_intake}. "
+                f"I have attached my resume for your review."
             )
         else:
             if target_degree == "PhD":
@@ -1274,14 +1271,14 @@ You MUST respond in this exact format:
             else:
                 closing_question = f"Do you expect to have funded Master's by research opportunities with a Graduate Research Assistantship (GRA) for {target_intake}?"
 
-            email_subject = f"Exploring {target_degree} Research on {research_topic} – Forhad Uddin Ahmed"
+            email_subject = f"Exploring {target_degree} Research on {research_topic} – {candidate_name}"
             email_draft = (
                 f"{salutation}\n\n"
-                f"I am Forhad Uddin Ahmed, an AI/ML Researcher and Software Engineer with research experience in machine learning and "
-                f"predictive modeling. I have been following your lab's work at {univ}, particularly your recent paper '{featured_paper}'.\n\n"
+                f"I am {candidate_name}, a Lecturer and Researcher in Computer Science and Engineering at BAIUST holding an M.Sc. in CSE. "
+                f"I have been following your lab's work at {univ}, particularly your recent paper '{featured_paper}'.\n\n"
                 f"{research_bridge}\n\n"
                 f"{closing_question} I would welcome the opportunity to discuss "
-                f"potential alignment if your schedule permits. I have attached my resume and academic transcript for your review."
+                f"potential alignment if your schedule permits. I have attached my resume for your review."
             )
 
         return summary, email_draft, fit_score, research_topic, email_subject

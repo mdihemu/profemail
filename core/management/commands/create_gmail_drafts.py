@@ -265,7 +265,7 @@ class Command(BaseCommand):
         if configured_from and "@" in configured_from:
             from_email = configured_from
         elif authenticated_email:
-            candidate_name = getattr(settings, "CANDIDATE_PROFILE", {}).get("name", "Forhad Uddin Ahmed")
+            candidate_name = getattr(settings, "CANDIDATE_PROFILE", {}).get("name", "Md. Imran Hossain Emu")
             from_email = f"{candidate_name} <{authenticated_email}>"
         else:
             from_email = "me"

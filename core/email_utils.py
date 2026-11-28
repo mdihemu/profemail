@@ -3,17 +3,26 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 import gspread
+from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 
 
-SIGN_OFF_PATTERNS = [
-    r"Sincerely,\s*Forhad Uddin Ahmed",
-    r"Best regards,\s*Forhad Uddin Ahmed",
-    r"Warm regards,\s*Forhad Uddin Ahmed",
-    r"Regards,\s*Forhad Uddin Ahmed",
-    r"Sincerely,",
-    r"Best regards,",
-]
+def get_candidate_name() -> str:
+    """Return the configured candidate display name from Django settings."""
+    return getattr(settings, "CANDIDATE_PROFILE", {}).get("name", "Md. Imran Hossain Emu")
+
+
+def _sign_off_patterns() -> List[str]:
+    """Build sign-off regex patterns including the configured candidate name."""
+    name_pat = re.escape(get_candidate_name())
+    return [
+        rf"Sincerely,\s*{name_pat}",
+        rf"Best regards,\s*{name_pat}",
+        rf"Warm regards,\s*{name_pat}",
+        rf"Regards,\s*{name_pat}",
+        r"Sincerely,",
+        r"Best regards,",
+    ]
 
 
 def load_attachments(attachments_dir: Path) -> List[Path]:
@@ -44,7 +53,7 @@ def load_signatures(signature_path: Path) -> Tuple[str, str]:
 
 def strip_signoff(draft: str) -> str:
     """Remove trailing sign-off lines before appending a styled HTML signature."""
-    for pat in SIGN_OFF_PATTERNS:
+    for pat in _sign_off_patterns():
         match = re.search(pat, draft, re.IGNORECASE)
         if match:
             return draft[:match.start()].rstrip()
@@ -61,7 +70,7 @@ def merge_signature(draft: str, signature: str) -> str:
         for p in ["sincerely", "best regards", "regards", "warm regards"]
     )
 
-    for pat in SIGN_OFF_PATTERNS:
+    for pat in _sign_off_patterns():
         match = re.search(pat, draft, re.IGNORECASE)
         if match:
             if sig_starts_with_signoff:
@@ -82,9 +91,7 @@ def extract_subject_and_body(draft: str, subject: str, country: str) -> Tuple[st
             clean_subject = lines[0].split(":", 1)[1].strip()
             clean_draft = "\n\n".join(lines[1:]).strip()
         else:
-            is_usa = (country or "").lower().strip() in ["usa", "us", "united states"]
-            degree_str = "PhD" if is_usa else "Master's"
-            clean_subject = f"Exploring {degree_str} Research Opportunities – Forhad Uddin Ahmed"
+            clean_subject = f"Exploring PhD Research Opportunities – {get_candidate_name()}"
 
     return clean_subject, clean_draft
 

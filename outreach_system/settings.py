@@ -131,28 +131,25 @@ GOOGLE_SHEETS_CREDENTIALS_PATH = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "cr
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
-# Candidate Research Background for Drafting (From PROFILE_INSTRUCTIONS.md)
+# Candidate Research Background for Drafting (From PROFILE_INSTRUCTIONS.md & Resume)
 CANDIDATE_PROFILE = {
-    "name": "Forhad Uddin Ahmed",
-    "email": "forhad.uddin@baiust.edu.bd",
-    "positioning": "AI/ML Researcher & Software Engineer",
+    "name": "Md. Imran Hossain Emu",
+    "email": "mdihemu@gmail.com",
+    "positioning": "Lecturer & Researcher, Department of Computer Science and Engineering",
     "background": (
-        "AI/ML Researcher and Software Engineer with peer-reviewed research experience in Machine Learning, "
-        "Deep Learning, Explainable AI (XAI), Time Series Forecasting, and healthcare/financial predictive modeling. "
-        "Holds a B.Sc. in CSE from BAIUST (CGPA: 3.63/4.00, 3-time ICPC regionalist). "
-        "Professional software engineering experience building scalable backend architectures (Django, PostgreSQL, Docker, Redis). "
-        "Former CSE Lecturer at BAIUST (taught Data Structures, Algorithms, Discrete Math). "
-        "Applying for funded Spring 2027 PhD positions."
+        "Lecturer and Researcher in the Department of Computer Science and Engineering at BAIUST (January 2023 – Present). "
+        "Holds an M.Sc. in CSE from Bangladesh University of Professionals (BUP, 2024–2026, CGPA: 3.73/4.00) with a thesis on "
+        "Real-Time Violence Detection in CCTV Surveillance Using VideoMamba, and a B.Sc. in CSE from BAIUST (2018–2022, CGPA: 3.82/4.00, "
+        "VC's List 3 times, Dean's List 4 times, 3-time ICPC Asia Dhaka Regionalist, 1000+ competitive programming problems solved). "
+        "Published peer-reviewed Springer ICDSAIA 2025 research on Transformer-based punctuation restoration for Bangla, alongside prior "
+        "software engineering and ERP/database experience (PHP, Laravel, MySQL, Python, JavaScript). "
+        "Applying for funded PhD positions."
     ),
     "interests": [
+        "Natural Language Processing",
+        "Computer Vision",
         "Machine Learning",
-        "Deep Learning",
-        "Explainable AI (XAI)",
-        "Time Series Forecasting",
-        "Natural Language Processing (NLP) & LLMs",
-        "AI-driven Software Engineering",
-        "Intelligent System Design",
-        "Financial & Healthcare AI",
+        "Internet of Things",
     ],
 }
 

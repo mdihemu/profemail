@@ -1,8 +1,10 @@
+import argparse
 import json
 import logging
 import os
 import re
 import threading
+import time
 import xml.etree.ElementTree as ET
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -55,6 +57,8 @@ DEFAULT_SEARCH_KEYWORDS = [
     "healthcare ai",
     "financial ai",
     "graph neural network",
+    "internet of things",
+    "video understanding",
     "research assistant",
     "master",
 ]
@@ -122,6 +126,13 @@ RELEVANT_KEYWORDS = (
     "knowledge graph",
     "pattern recognition",
     "computer vision",
+    "video understanding",
+    "action recognition",
+    "surveillance",
+    "videomamba",
+    "low-resource nlp",
+    "internet of things",
+    "iot",
     # Software Engineering / Systems
     "software engineering",
     "ai-driven software",
@@ -435,16 +446,22 @@ def _extract_supervisor_from_text(text: str) -> str:
 
 
 def _clean_supervisor_field(raw_sup: str) -> str:
-    """Trim sentence suffixes from extracted Supervisor field values."""
+    """Trim sentence suffixes and co-supervisor clauses from extracted Supervisor field values."""
     if not raw_sup:
         return ""
-    m = re.match(
-        r"^((?:(?:Prof\.?|Professor|Dr\.?|Asst\.?\s*Prof\.?|Assoc\.?\s*Prof\.?)\s+)?[A-Z][A-Za-z.\-']+(?:\s+[A-Z][A-Za-z.\-']+){1,3})(?:\s*(?:,|;|\(|is\b|and\b))",
+    cleaned = re.split(
+        r"\b(?:Co-?supervisor|Co-?PI|Co-?advisor)\b",
         raw_sup.strip(),
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0].strip(" ,;:-")
+    m = re.match(
+        r"^((?:(?:Prof\.?|Professor|Dr\.?|Asst\.?\s*Prof\.?|Assoc\.?\s*Prof\.?)\s+)*[A-Z][A-Za-z.\-']+(?:\s+[A-Z][A-Za-z.\-']+){1,3})(?:\s*(?:,|;|\(|is\b|and\b)|$)",
+        cleaned,
     )
     if m:
         return m.group(1).strip(" .,;:")
-    return raw_sup.split("(", 1)[0].split(";", 1)[0].strip(" .,;:")[:60]
+    return cleaned.split("(", 1)[0].split(";", 1)[0].strip(" .,;:")[:60]
 
 
 def extract_phdfinder_key_facts(html: str, url: str, today: Optional[date] = None) -> Dict[str, Any]:
@@ -673,9 +690,9 @@ class Command(BaseCommand):
         )
         parser.add_argument(
             "--include-phd-non-usa",
-            action="store_true",
-            default=False,
-            help="Allow non-USA PhD-only openings (default filters non-USA to Master's/MSc/MASc/RA-compatible calls).",
+            action=argparse.BooleanOptionalAction,
+            default=True,
+            help="Allow non-USA PhD-only openings (default: True; pass --no-include-phd-non-usa to filter to Master's/RA calls).",
         )
         parser.add_argument("--worksheet", type=str, default="SearchProf", help="Target worksheet (default: SearchProf).")
         parser.add_argument("--sheet", type=str, default=None, help="Google Sheet URL or ID (overrides .env).")
@@ -965,7 +982,7 @@ class Command(BaseCommand):
             stats[key] += 1
 
     @staticmethod
-    def _fetch_listings_parallel(urls: List[str], worker_fn, max_workers: int = 6) -> List[Dict[str, Any]]:
+    def _fetch_listings_parallel(urls: List[str], worker_fn, max_workers: int = 2) -> List[Dict[str, Any]]:
         """Fetch and pre-parse listing pages concurrently while preserving source order."""
         if not urls:
             return []
@@ -1062,6 +1079,13 @@ class Command(BaseCommand):
             if html:
                 self._collect_phdfinder_links_from_html(html, today, max_age, seen, urls)
 
+        # Prioritize AI/ML/CS/Data/Vision/NLP/IoT slugs in URL order before general listings
+        priority_tokens = (
+            "ai", "artificial-intelligence", "machine-learning", "deep-learning",
+            "computer-science", "computer-vision", "nlp", "language", "data-science",
+            "software", "robotics", "cyber", "iot", "network", "neural", "vision",
+        )
+        urls.sort(key=lambda u: 0 if any(tok in u.lower() for tok in priority_tokens) else 1)
         return urls
 
     def _discover_euraxess_urls(self, keywords: List[str], pages: int) -> List[str]:
@@ -1177,11 +1201,16 @@ class Command(BaseCommand):
         """Fetches a PhDFinder listing and follows any LinkedIn post link inside it."""
         try:
             resp = self._get(url, timeout=15)
+            if resp.status_code in (429, 500, 502, 503, 504):
+                time.sleep(0.8)
+                resp = requests.get(url, headers=HEADERS, timeout=15)
             if resp.status_code != 200:
+                self._bump_stat(stats, "fetch_error")
                 return None
             info = extract_phdfinder_key_facts(resp.text, url, today=today)
         except Exception as exc:
             logger.warning(f"Error fetching {url}: {exc}")
+            self._bump_stat(stats, "fetch_error")
             return None
 
         if linkedin_only and not info["linkedin_url"]:
@@ -1377,7 +1406,7 @@ class Command(BaseCommand):
     def _verify_recent_publications(self, prof_name: str, university: str) -> Tuple[str, List[str]]:
         """Queries OpenAlex (with polite mailto) and falls back to Semantic Scholar for 2025/2026 papers."""
         clean = re.sub(
-            r"^(Prof\.?|Professor|Dr\.?|Asst\.?\s*Prof\.?|Assoc\.?\s*Prof\.?)\s+",
+            r"^(?:(?:Prof\.?|Professor|Dr\.?|Asst\.?\s*Prof\.?|Assoc\.?\s*Prof\.?)\s+)+",
             "",
             prof_name,
             flags=re.IGNORECASE,

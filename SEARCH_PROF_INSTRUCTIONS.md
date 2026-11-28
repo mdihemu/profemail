@@ -84,10 +84,9 @@ For every LinkedIn post discovered:
    - Check if the candidate's `Contact Group (Lock)` is already active in **`SearchProf`** or **`Professors List`** (with status `Needs Review`, `Approved`, or `Applied`).
    - If locked, do not draft or send; leave candidate status as `Pending` or note for future intake.
 2. **Recent Publication Check**:
-   - Verify that the professor has published actively in **2025 or 2026** in fields aligned with Forhad's background (ML, XAI, Time Series, AI-driven SE).
+   - Verify that the professor has published actively in **2025 or 2026** in fields aligned with Md. Imran Hossain Emu's background (NLP, Computer Vision, Machine Learning, IoT).
 3. **Degree & Intake Alignment**:
-   - **USA**: Inquire about funded **PhD** opportunities for **Spring/Fall 2027**.
-   - **Non-USA**: Inquire about funded **Master's** (GRA) opportunities for **Spring/Fall 2027**.
+   - **Global (USA, Canada, Germany, Europe, UK, Australia, Japan, etc.)**: Inquire about funded **PhD** opportunities for **Spring/Fall 2027**.
 
 ---
 

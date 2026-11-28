@@ -1,10 +1,12 @@
 Sincerely,
-Forhad Uddin Ahmed
-B.Sc. in Computer Science and Engineering,
-Bangladesh Army International University of Science and Technology.
-Bangladesh
+Md. Imran Hossain Emu
+Lecturer & Researcher, Department of Computer Science and Engineering
+Bangladesh Army International University of Science and Technology (BAIUST)
+Cumilla-3500, Bangladesh
 
-Portfolio: https://fforhad.github.io
-GitHub: https://github.com/fforhad
-Mobile: +8801829464911
-Email: forhad.uddin892@gmail.com
+Portfolio: https://mdihemu.github.io
+GitHub: https://github.com/mdihemu
+LinkedIn: https://linkedin.com/in/mdihemu
+Google Scholar: https://scholar.google.com/citations?user=RUC5uigAAAAJ
+Mobile: +880 1521-232506
+Email: mdihemu@gmail.com
